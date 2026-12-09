@@ -14,23 +14,14 @@ Without Streamlit secrets, submitted responses are saved to
 
 ## Deploy on Streamlit Community Cloud
 
-Deploy `app.py` from this repository. In the app's **Settings → Secrets**, add
-the `sheet_url` value and the service-account fields under
-`gcp_service_account`:
+Deploy `app.py` from this repository. Configure the Apps Script web app to
+accept a JSON `POST` and write the response row to your spreadsheet. In the
+Streamlit app's **Settings → Secrets**, set its deployed HTTPS URL:
 
 ```toml
-sheet_url = "https://docs.google.com/spreadsheets/d/<spreadsheet-id>/edit"
-
-[gcp_service_account]
-type = "service_account"
-project_id = "<project-id>"
-private_key_id = "<private-key-id>"
-private_key = "<private-key-from-service-account-json>"
-client_email = "<service-account-email>"
-client_id = "<client-id>"
-token_uri = "https://oauth2.googleapis.com/token"
+gsheet_webhook_url = "https://script.google.com/macros/s/<deployment-id>/exec"
 ```
 
-Use the corresponding values from the Google Cloud service-account JSON file,
-and share the spreadsheet with `client_email` with edit access. Never commit
-`secrets.toml` or the service-account JSON file.
+The webhook URL is read from `st.secrets["gsheet_webhook_url"]`; do not commit
+it to the repository. Without this secret, responses are still backed up to
+`survey_responses_backup.csv` locally.

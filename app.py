@@ -5,8 +5,8 @@ import time
 import os
 import json
 from datetime import datetime
-import gspread
-from google.oauth2.service_account import Credentials
+from urllib.parse import urlparse
+import requests
 from streamlit_js_eval import streamlit_js_eval
 from questions_data import UP_CURRICULUM, SJT_QUESTIONS, MINI_TESTS, SPATIAL_CUBE_SVG
 
@@ -166,33 +166,26 @@ def autosave_payload():
 
 # ---------------- ระบบเชื่อมต่อฐานข้อมูล Google Sheets ----------------
 def save_to_google_sheets(row_dict):
-    """ส่งข้อมูล 1 แถว (30 คอลัมน์) เข้า Google Sheets อัตโนมัติ"""
+    """ส่งข้อมูล 1 แถวไปยัง Apps Script webhook ของ Google Sheets"""
+    if "gsheet_webhook_url" not in st.secrets:
+        return False, "โหมดบันทึกสำรองในเครื่อง (ยังไม่ได้ตั้งค่า Streamlit secret: gsheet_webhook_url)"
+
+    webhook_url = st.secrets["gsheet_webhook_url"]
+    parsed_url = urlparse(webhook_url.strip()) if isinstance(webhook_url, str) else None
+    if parsed_url is None or parsed_url.scheme != "https" or not parsed_url.netloc:
+        return False, "ค่า Streamlit secret 'gsheet_webhook_url' ต้องเป็น URL แบบ HTTPS"
+
     try:
-        required_secrets = ("gcp_service_account", "sheet_url")
-        missing_secrets = [key for key in required_secrets if key not in st.secrets]
-        if missing_secrets:
-            missing = ", ".join(missing_secrets)
-            return False, f"โหมดบันทึกสำรองในเครื่อง (ยังไม่ได้ตั้งค่า Streamlit secrets: {missing})"
-        
-        scopes = [
-            "https://www.googleapis.com/auth/spreadsheets",
-            "https://www.googleapis.com/auth/drive"
-        ]
-        creds = Credentials.from_service_account_info(
-            st.secrets["gcp_service_account"], scopes=scopes
-        )
-        client = gspread.authorize(creds)
-        sheet_url = st.secrets["sheet_url"]
-        sheet = client.open_by_url(sheet_url).sheet1
+        response = requests.post(webhook_url.strip(), json=row_dict, timeout=15)
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        error_response = getattr(exc, "response", None)
+        status_code = error_response.status_code if error_response is not None else None
+        if status_code is not None:
+            return False, f"ส่งข้อมูลไปยัง Google Sheets webhook ไม่สำเร็จ (HTTP {status_code})"
+        return False, f"ส่งข้อมูลไปยัง Google Sheets webhook ไม่สำเร็จ ({type(exc).__name__})"
 
-        # สร้างหัวตารางอัตโนมัติในแถวแรกถ้ายังว่าง
-        if len(sheet.get_all_values()) == 0:
-            sheet.append_row(list(row_dict.keys()))
-
-        sheet.append_row(list(row_dict.values()))
-        return True, "บันทึกข้อมูลลงฐานข้อมูลออนไลน์ (Google Sheets) เรียบร้อยแล้ว"
-    except Exception as e:
-        return False, f"เกิดข้อผิดพลาดในการเชื่อมต่อ Google Sheets: {e}"
+    return True, "ส่งข้อมูลไปยัง Google Sheets เรียบร้อยแล้ว"
 
 def save_local_backup(row_dict):
     """บันทึกสำรองลงไฟล์ CSV ในเครื่องเผื่อกรณีทดสอบบน Local"""
