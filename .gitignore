@@ -1,0 +1,9 @@
+.streamlit/
+.streamlit/secrets.toml
+*.csv
+*.xlsx
+survey_responses_backup.csv
+.vscode/
+__pycache__/
+.venv/
+.venv*/

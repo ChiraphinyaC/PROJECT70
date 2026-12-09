@@ -1,4 +1,0 @@
-.streamlit/
-*.csv
-*.xlsx
-__pycache__/

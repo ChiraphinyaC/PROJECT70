@@ -168,8 +168,11 @@ def autosave_payload():
 def save_to_google_sheets(row_dict):
     """ส่งข้อมูล 1 แถว (30 คอลัมน์) เข้า Google Sheets อัตโนมัติ"""
     try:
-        if "gcp_service_account" not in st.secrets:
-            return False, "โหมดทดสอบบนเครื่อง (บันทึกข้อมูลลงไฟล์ survey_responses_backup.csv เรียบร้อย)"
+        required_secrets = ("gcp_service_account", "sheet_url")
+        missing_secrets = [key for key in required_secrets if key not in st.secrets]
+        if missing_secrets:
+            missing = ", ".join(missing_secrets)
+            return False, f"โหมดบันทึกสำรองในเครื่อง (ยังไม่ได้ตั้งค่า Streamlit secrets: {missing})"
         
         scopes = [
             "https://www.googleapis.com/auth/spreadsheets",
