@@ -176,7 +176,11 @@ def save_to_google_sheets(row_dict):
         return False, "ค่า Streamlit secret 'gsheet_webhook_url' ต้องเป็น URL แบบ HTTPS"
 
     try:
-        response = requests.post(webhook_url.strip(), json=row_dict, timeout=15)
+        response = requests.post(
+            webhook_url.strip(),
+            data={"payload": json.dumps(row_dict, ensure_ascii=False)},
+            timeout=15,
+        )
         response.raise_for_status()
     except requests.RequestException as exc:
         error_response = getattr(exc, "response", None)
